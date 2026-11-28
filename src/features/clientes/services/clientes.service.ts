@@ -108,7 +108,7 @@ export async function obtenerCliente(id: string): Promise<ClienteDetalle> {
   const documentos = porCaso
     .flatMap(({ caso, documentos: lista }) =>
       lista.map((d) => {
-        const doc = aDocumentoExpediente(d, caso.nombreAbogado)
+        const doc = aDocumentoExpediente(d, caso.nombreAbogado, caso.nombreCliente)
         return { id: doc.id, nombre: doc.nombre, categoria: doc.categoria, estado: doc.estado, fechaCarga: doc.fechaCarga, expediente: { id: String(caso.idCaso), folio: folioExpediente(caso.idCaso) } }
       }),
     )

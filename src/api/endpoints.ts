@@ -68,6 +68,8 @@ export const ENDPOINTS = {
     documentos: (id: string) => `/casos/${encodeURIComponent(id)}/documentos`, // E3 (GET listado, POST multipart)
     documentoUrl: (id: string, documentoId: string) =>
       `/casos/${encodeURIComponent(id)}/documentos/${encodeURIComponent(documentoId)}/url`, // E3 vista previa y descarga (URL firmada, 10 min)
+    revisionDocumento: (id: string, documentoId: string) =>
+      `/casos/${encodeURIComponent(id)}/documentos/${encodeURIComponent(documentoId)}/revision`, // E3 revisar documento del cliente (PATCH)
     mensajes: (id: string) => `/casos/${encodeURIComponent(id)}/mensajes`, // H1 (GET historial, POST enviar)
     mensajesNoLeidos: (id: string) => `/casos/${encodeURIComponent(id)}/mensajes/no-leidos`, // H1 (GET)
     marcarMensajesLeidos: (id: string) => `/casos/${encodeURIComponent(id)}/mensajes/marcar-leidos`, // H1 (PATCH)

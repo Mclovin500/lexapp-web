@@ -141,7 +141,7 @@ export async function obtenerExpediente(id: string): Promise<ExpedienteDetalle> 
     obtenerLineaTiempoApi(id),
   ])
 
-  const documentos = documentosApi.map((d) => aDocumentoExpediente(d, caso.nombreAbogado)).sort((a, b) => b.fechaCarga.localeCompare(a.fechaCarga))
+  const documentos = documentosApi.map((d) => aDocumentoExpediente(d, caso.nombreAbogado, caso.nombreCliente)).sort((a, b) => b.fechaCarga.localeCompare(a.fechaCarga))
   const pagos = facturas.map((f) => aMovimiento(f, caso)).sort((a, b) => b.fecha.localeCompare(a.fecha))
   const reuniones = citas.map((c) => aReunion(c, caso))
   const proximas = reuniones

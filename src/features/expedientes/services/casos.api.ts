@@ -46,6 +46,13 @@ export interface DocumentoCasoApi {
   rutaArchivo: string
   tipoDocumento: string | null
   fechaSubida: string
+  /** Desde la migración 002: 'pendiente_revision' | 'revisado' | 'requiere_correccion'. */
+  estado?: 'pendiente_revision' | 'revisado' | 'requiere_correccion'
+  motivoRechazo?: string | null
+  subidoPorCliente?: boolean
+  mimeType?: string | null
+  tamanioBytes?: number | null
+  revisadoEn?: string | null
 }
 
 export interface MensajeChatApi {

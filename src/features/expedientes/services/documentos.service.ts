@@ -1,6 +1,6 @@
 // E3: documentos del expediente sobre `GET|POST /api/casos/{id}/documentos` (CasosController).
 // La vista previa y la descarga usan `GET /casos/{id}/documentos/{idDocumento}/url` (URL firmada).
-// La revisión de documentos todavía no tiene endpoint.
+// La revisión de lo que sube el cliente usa `PATCH /casos/{id}/documentos/{idDocumento}/revision`.
 import { api } from '@/api/cliente'
 import { ENDPOINTS } from '@/api/endpoints'
 import { aErrorApi } from '@/api/errores'
@@ -20,7 +20,6 @@ import {
   estadoExpediente,
   folioExpediente,
   listarDocumentosApi,
-  noDisponible,
   normalizarTexto,
   obtenerCasoApi,
   type DocumentoCasoApi,
@@ -37,21 +36,35 @@ function aCategoria(tipo: string | null): CategoriaDocumento {
   return tipo && tipo in categoriasDocumento ? (tipo as CategoriaDocumento) : 'otros'
 }
 
-/** Solo el abogado asignado puede subir documentos al caso (`[Authorize(Roles = "abogado")]`). */
-export function aDocumentoExpediente(d: DocumentoCasoApi, nombreAbogado: string): DocumentoExpediente {
+/**
+ * Abogado y cliente pueden subir documentos. Lo que sube el cliente llega como
+ * "pendiente_revision" y el abogado lo revisa (`PATCH /casos/{id}/documentos/{idDoc}/revision`).
+ */
+export function aDocumentoExpediente(d: DocumentoCasoApi, nombreAbogado: string, nombreCliente = 'Cliente'): DocumentoExpediente {
   const extension = d.nombreArchivo.split('.').pop()?.toLowerCase() ?? ''
+  const delCliente = d.subidoPorCliente === true
+  const autor = delCliente ? nombreCliente : nombreAbogado
+  const estado = d.estado ?? 'revisado'
+  const historial: DocumentoExpediente['historial'] = [{ accion: 'cargado', fecha: d.fechaSubida, autor, nota: null }]
+  if (d.revisadoEn && estado !== 'pendiente_revision') {
+    historial.push({
+      accion: estado === 'requiere_correccion' ? 'correccion_solicitada' : 'revisado',
+      fecha: d.revisadoEn,
+      autor: nombreAbogado,
+      nota: d.motivoRechazo ?? null,
+    })
+  }
   return {
     id: String(d.idDocumento),
     nombre: d.nombreArchivo,
     categoria: aCategoria(d.tipoDocumento),
-    tipoArchivo: MIME_POR_EXTENSION[extension] ?? 'application/octet-stream',
-    tamanoBytes: 0,
+    tipoArchivo: d.mimeType ?? MIME_POR_EXTENSION[extension] ?? 'application/octet-stream',
+    tamanoBytes: d.tamanioBytes ?? 0,
     fechaCarga: d.fechaSubida,
-    cargadoPor: { nombre: nombreAbogado, rol: 'abogado' },
-    // Los documentos los carga el propio abogado: no hay revisión pendiente.
-    estado: 'revisado',
+    cargadoPor: { nombre: autor, rol: delCliente ? 'cliente' : 'abogado' },
+    estado,
     descripcion: null,
-    historial: [{ accion: 'cargado', fecha: d.fechaSubida, autor: nombreAbogado, nota: null }],
+    historial,
   }
 }
 
@@ -64,7 +77,7 @@ export async function listarDocumentos(expedienteId: string, filtros: FiltrosDoc
   const [caso, documentosApi] = await Promise.all([obtenerCasoApi(expedienteId), listarDocumentosApi(expedienteId)])
   const busqueda = normalizarTexto(filtros.busqueda.trim())
   const base = documentosApi
-    .map((d) => aDocumentoExpediente(d, caso.nombreAbogado))
+    .map((d) => aDocumentoExpediente(d, caso.nombreAbogado, caso.nombreCliente))
     .filter((d) => (!filtros.categoria || d.categoria === filtros.categoria) && (!busqueda || normalizarTexto(d.nombre).includes(busqueda)))
     .sort((a, b) => b.fechaCarga.localeCompare(a.fechaCarga))
 
@@ -111,7 +124,14 @@ export async function revisarDocumento(expedienteId: string, documentoId: string
     const { revisarDocumentoMock } = await import('./documentos.mock')
     return revisarDocumentoMock(expedienteId, documentoId, peticion)
   }
-  noDisponible()
+  try {
+    await api.patch(ENDPOINTS.casos.revisionDocumento(expedienteId, documentoId), {
+      estado: peticion.estado,
+      nota: peticion.nota?.trim() || null,
+    })
+  } catch (error: unknown) {
+    throw aErrorApi(error)
+  }
 }
 
 interface DocumentoUrlApi {
