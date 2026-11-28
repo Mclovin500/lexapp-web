@@ -198,6 +198,13 @@ export async function cerrarSesion(): Promise<void> {
     return cerrarSesionMock()
   }
 
-  // El backend no tiene endpoint de cierre de sesión (el JWT no se revoca): basta con borrar el token local.
-  borrarToken()
+  // Revoca el token en el backend (sesiones_usuario). Aunque falle (sin red, token vencido),
+  // la sesión local se cierra igual.
+  try {
+    await api.post(ENDPOINTS.auth.cerrarSesion)
+  } catch {
+    // Sin conexión o token ya inválido: no impide salir.
+  } finally {
+    borrarToken()
+  }
 }

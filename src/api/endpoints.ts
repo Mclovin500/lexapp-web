@@ -7,6 +7,7 @@ export const ENDPOINTS = {
   auth: {
     login: '/auth/login', // P02 (AuthController): devuelve el JWT
     sesion: '/auth/sesion', // A1 y RutaProtegida (AuthController, requiere Bearer)
+    cerrarSesion: '/auth/cerrar-sesion', // J1 (POST): revoca el token actual en el backend
   },
   registro: {
     abogado: '/Registro/abogado', // A5 "Crear mi cuenta": POST multipart con lo capturado en A3, A4 y A5
