@@ -16,7 +16,7 @@ import { fasesSala, salaContent, type FaseSala } from '../content/sala.content'
 import { useDetalleReunion, useEntrarSala, useFinalizarReunion } from '../hooks/useAgenda'
 import { useMedios } from '../hooks/useMedios'
 import { formatearCronometro, formatearDuracion } from '../lib/calendario'
-import { conectarVideollamada, type ConexionVideollamada } from '../services/videollamada.service'
+import { abrirSalaJitsi, conectarVideollamada, type ConexionVideollamada } from '../services/videollamada.service'
 import type { ReunionDetalle } from '../types/agenda.types'
 
 const CONVERSACION_VALIDA = /^[\w-]{1,40}$/
@@ -103,6 +103,8 @@ function Sala({ reunion, rutaRegreso, volver, onDentro }: SalaProps) {
   const [inicioLlamada, setInicioLlamada] = useState<number | null>(null)
   const [duracionFinal, setDuracionFinal] = useState(0)
   const conexion = useRef<ConexionVideollamada | null>(null)
+  /** Sala externa (Jitsi) abierta en otra pestaña; null con el proveedor de prueba. */
+  const [urlSala, setUrlSala] = useState<string | null>(null)
   const ahora = useAhora(1000)
   const { iniciar } = medios
 
@@ -133,8 +135,14 @@ function Sala({ reunion, rutaRegreso, volver, onDentro }: SalaProps) {
         onDentro()
         try {
           const nueva = await conectarVideollamada(acceso, alCambiarEstado)
-          if (montada.current) conexion.current = nueva
-          else nueva.desconectar()
+          if (montada.current) {
+            conexion.current = nueva
+            if (nueva.urlSala) {
+              // Jitsi usa la cámara y el micrófono en su pestaña: se liberan aquí.
+              medios.detenerTodo()
+              setUrlSala(nueva.urlSala)
+            }
+          } else nueva.desconectar()
         } catch {
           if (montada.current) {
             setFase('preparando')
@@ -262,7 +270,24 @@ function Sala({ reunion, rutaRegreso, volver, onDentro }: SalaProps) {
           <div className="flex flex-col items-center gap-3 text-white">
             <Avatar nombre={reunion.cliente.nombre} size="lg" className="bg-white/15! text-white!" />
             <p className="text-label-lg font-semibold">{reunion.cliente.nombre}</p>
-            <p className="text-body-sm text-white/70">{import.meta.env.DEV && USAR_MOCKS ? 'Datos de prueba: el video del cliente se simula.' : contenido.clientVideo}</p>
+            {urlSala ? (
+              <>
+                <p className="text-body-sm text-white/80 max-w-sm text-center">
+                  La videollamada se abrió en otra pestaña (Jitsi Meet). El cliente entra a la misma sala desde su app. Al terminar,
+                  regresa aquí para guardar el resumen y finalizar.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => abrirSalaJitsi(urlSala)}
+                  className="h-10 px-4 inline-flex items-center gap-2 rounded-lg bg-white/15 text-white text-label-lg font-semibold hover:bg-white/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  <Icon name="open_in_new" size={18} />
+                  Abrir la videollamada
+                </button>
+              </>
+            ) : (
+              <p className="text-body-sm text-white/70">{import.meta.env.DEV && USAR_MOCKS ? 'Datos de prueba: el video del cliente se simula.' : contenido.clientVideo}</p>
+            )}
           </div>
         ) : fase === 'preparando' ? (
           <div className="max-w-md p-6 text-center flex flex-col items-center gap-3 text-white">

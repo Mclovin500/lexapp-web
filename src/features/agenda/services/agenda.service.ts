@@ -12,7 +12,6 @@ import {
   idCompuesto,
   listarCasosApi,
   listarCitasApi,
-  noDisponible,
   obtenerCasoApi,
   separarId,
   type CasoResumenApi,
@@ -142,10 +141,17 @@ async function agendar(idCaso: string, inicio: Date, duracionMinutos: number): P
   }
 }
 
-async function cambiarEstado(id: string, estadoCita: EstadoCitaApi): Promise<void> {
+/** Datos opcionales que guarda el backend (migración 002): motivo, duración real y resumen. */
+interface ExtrasEstadoCita {
+  motivoCancelacion?: string
+  duracionRealSegundos?: number
+  resumen?: string
+}
+
+async function cambiarEstado(id: string, estadoCita: EstadoCitaApi, extras: ExtrasEstadoCita = {}): Promise<void> {
   const { idCaso, idItem } = separarId(id)
   try {
-    await api.patch(ENDPOINTS.casos.estadoCita(idCaso, idItem), { estadoCita })
+    await api.patch(ENDPOINTS.casos.estadoCita(idCaso, idItem), { estadoCita, ...extras })
   } catch (error: unknown) {
     throw aErrorApi(error)
   }
@@ -172,31 +178,43 @@ export async function crearReunionInmediata(peticion: PeticionReunionInmediata):
   return agendar(idCaso, new Date(), 60)
 }
 
-/** El motivo no se guarda: `citas` no tiene columna para él. */
+/** El motivo se guarda en `citas.motivo_cancelacion` y va en el aviso al cliente. */
 export async function cancelarReunion(id: string, motivo: string): Promise<void> {
   if (import.meta.env.DEV && USAR_MOCKS) {
     const { cancelarReunionMock } = await import('./reuniones.mock')
     return cancelarReunionMock(id, motivo)
   }
-  await cambiarEstado(id, 'cancelada')
+  await cambiarEstado(id, 'cancelada', { motivoCancelacion: motivo.trim() || undefined })
 }
 
-/** Aún no hay proveedor de video en el backend. */
+/**
+ * `POST /casos/{id}/citas/{idCita}/sala`: sala de Jitsi de la cita. Es la misma que abre
+ * el cliente desde la app móvil; si la cita no tenía enlace, el backend lo genera.
+ */
 export async function entrarSala(id: string): Promise<AccesoSala> {
   if (import.meta.env.DEV && USAR_MOCKS) {
     const { entrarSalaMock } = await import('./reuniones.mock')
     return entrarSalaMock(id)
   }
-  noDisponible()
+  const { idCaso, idItem } = separarId(id)
+  try {
+    const { data } = await api.post<AccesoSala>(ENDPOINTS.casos.salaCita(idCaso, idItem))
+    return data
+  } catch (error: unknown) {
+    throw aErrorApi(error)
+  }
 }
 
-/** Marca la cita como completada; la duración y el resumen no se guardan todavía. */
+/** Marca la cita como completada y guarda la duración real y el resumen. */
 export async function finalizarReunion(id: string, peticion: PeticionFinalizarReunion): Promise<void> {
   if (import.meta.env.DEV && USAR_MOCKS) {
     const { finalizarReunionMock } = await import('./reuniones.mock')
     return finalizarReunionMock(id, peticion)
   }
-  await cambiarEstado(id, 'completada')
+  await cambiarEstado(id, 'completada', {
+    duracionRealSegundos: Math.max(0, Math.round(peticion.duracionSegundos)),
+    resumen: peticion.resumen.trim() || undefined,
+  })
 }
 
 /** `GET /abogado/disponibilidad`: horario semanal (`disponibilidad_abogados`), duración y margen. */

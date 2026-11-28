@@ -74,6 +74,8 @@ export const ENDPOINTS = {
     citas: (id: string) => `/casos/${encodeURIComponent(id)}/citas`, // G1 (GET, POST agendar)
     estadoCita: (id: string, citaId: string) =>
       `/casos/${encodeURIComponent(id)}/citas/${encodeURIComponent(citaId)}/estado`, // G1 cancelar / finalizar (PATCH)
+    salaCita: (id: string, citaId: string) =>
+      `/casos/${encodeURIComponent(id)}/citas/${encodeURIComponent(citaId)}/sala`, // G1A entrar a la videollamada (POST, Jitsi)
     facturas: (id: string) => `/casos/${encodeURIComponent(id)}/facturas`, // D3 (GET), D4 (POST cobro)
     factura: (id: string, facturaId: string) =>
       `/casos/${encodeURIComponent(id)}/facturas/${encodeURIComponent(facturaId)}`, // D5
