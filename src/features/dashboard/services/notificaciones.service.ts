@@ -1,7 +1,7 @@
 // B1A: NotificacionesController (`/api/notificaciones`) de Back_Lexapp.
 // El backend devuelve un arreglo simple del usuario de la sesión (sirve igual para la web y el móvil):
-// el filtro y los totales se calculan aquí. Las notificaciones no traen el id del recurso de origen,
-// así que cada una abre el listado de su módulo.
+// el filtro y los totales se calculan aquí. Desde la migración 002 traen `idCaso`, `tipoReferencia`
+// e `idReferencia` para abrir el recurso exacto; las antiguas abren el listado de su módulo.
 import { api } from '@/api/cliente'
 import { ENDPOINTS } from '@/api/endpoints'
 import { aErrorApi } from '@/api/errores'
@@ -22,6 +22,10 @@ interface NotificacionApi {
   mensaje: string
   leida: boolean
   fechaCreacion: string
+  idCaso?: number | null
+  /** 'caso' | 'solicitud' | 'propuesta' | 'factura' | 'pago' | 'cita' | 'documento' | 'mensaje' */
+  tipoReferencia?: string | null
+  idReferencia?: number | null
 }
 
 const TIPOS_CONOCIDOS: ReadonlySet<string> = new Set<TipoNotificacion>([
@@ -35,7 +39,38 @@ const TIPOS_CONOCIDOS: ReadonlySet<string> = new Set<TipoNotificacion>([
   'pago_realizado',
   'actualizacion_expediente',
   'proxima_videollamada',
+  'cita_cancelada',
+  'caso_finalizado',
+  'resena_recibida',
 ])
+
+/**
+ * Identificadores para abrir el recurso exacto. Agenda y pagos usan ids "idCaso-idItem"
+ * (ver `idCompuesto` en casos.api.ts) y el chat usa el id del caso como conversación.
+ */
+function aDestino(n: NotificacionApi): Notificacion['destino'] {
+  const caso = n.idCaso ? String(n.idCaso) : undefined
+  const ref = n.idReferencia ? String(n.idReferencia) : undefined
+  const destino: Notificacion['destino'] = { expedienteId: caso }
+  switch (n.tipoReferencia) {
+    case 'solicitud':
+      destino.solicitudId = ref
+      break
+    case 'propuesta':
+      destino.propuestaId = ref
+      break
+    case 'factura':
+      if (caso && ref) destino.movimientoId = `${caso}-${ref}`
+      break
+    case 'cita':
+      if (caso && ref) destino.reunionId = `${caso}-${ref}`
+      break
+    case 'mensaje':
+      destino.conversacionId = caso
+      break
+  }
+  return destino
+}
 
 /** `tipo_notificacion` es texto libre en la base de datos: lo que no se reconoce se muestra como aviso general. */
 function aTipo(tipo: string): TipoNotificacion {
@@ -51,7 +86,7 @@ function aNotificacion(n: NotificacionApi): Notificacion {
     descripcion: n.mensaje,
     fecha: n.fechaCreacion,
     leida: n.leida,
-    destino: {},
+    destino: aDestino(n),
   }
 }
 

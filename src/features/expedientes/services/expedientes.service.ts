@@ -193,9 +193,10 @@ export async function registrarActualizacion(id: string, peticion: PeticionActua
   noDisponible()
 }
 
-/** Estado del backend para cada estado de la web. "En espera" todavía no existe en `estado_caso_enum`. */
+/** Estado del backend para cada estado de la web ("en espera" existe desde la migración 002). */
 const ESTADO_API: Partial<Record<PeticionCambioEstado['estado'], EstadoCasoApi>> = {
   activo: 'en_progreso',
+  en_espera: 'en_espera',
   finalizado: 'cerrado',
 }
 
@@ -208,5 +209,6 @@ export async function cambiarEstadoExpediente(id: string, peticion: PeticionCamb
 
   const estadoCaso = ESTADO_API[peticion.estado]
   if (!estadoCaso) throw new ErrorApi('no_disponible', undefined, 'El estado "En espera" aún no está disponible.')
-  await actualizarExpedienteApi(id, { estadoCaso })
+  // El motivo queda en el historial del caso y en el aviso al cliente.
+  await actualizarExpedienteApi(id, { estadoCaso, motivo: peticion.nota.trim() || undefined })
 }

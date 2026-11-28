@@ -33,6 +33,7 @@ export const ENDPOINTS = {
     privacidad: '/abogado/preferencias/privacidad', // J1 (GET, PUT)
     exportarDatos: '/abogado/privacidad/exportacion', // J1 (POST solicitar copia de datos)
     cuentaDeposito: '/abogado/cuenta-deposito', // J1A (GET, PUT)
+    disponibilidad: '/abogado/disponibilidad', // G1 (GET, PUT): horario semanal, duración y margen de las citas
   },
   dashboard: {
     resumen: '/dashboard/resumen', // B1
@@ -64,6 +65,8 @@ export const ENDPOINTS = {
     misCasos: '/casos/mis-casos', // E1, H1, G1, D3, F1 (CasosController)
     detalle: (id: string) => `/casos/${encodeURIComponent(id)}`, // E2
     documentos: (id: string) => `/casos/${encodeURIComponent(id)}/documentos`, // E3 (GET listado, POST multipart)
+    documentoUrl: (id: string, documentoId: string) =>
+      `/casos/${encodeURIComponent(id)}/documentos/${encodeURIComponent(documentoId)}/url`, // E3 vista previa y descarga (URL firmada, 10 min)
     mensajes: (id: string) => `/casos/${encodeURIComponent(id)}/mensajes`, // H1 (GET historial, POST enviar)
     mensajesNoLeidos: (id: string) => `/casos/${encodeURIComponent(id)}/mensajes/no-leidos`, // H1 (GET)
     marcarMensajesLeidos: (id: string) => `/casos/${encodeURIComponent(id)}/mensajes/marcar-leidos`, // H1 (PATCH)

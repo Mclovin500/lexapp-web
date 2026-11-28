@@ -74,4 +74,6 @@ export interface PeticionRevisionDocumento {
 export interface UrlDocumento {
   url: string
   expiraEn: string
+  /** Misma URL firmada, pero el navegador descarga el archivo con su nombre original. */
+  urlDescarga?: string
 }

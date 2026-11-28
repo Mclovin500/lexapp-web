@@ -1,5 +1,6 @@
 // E3: documentos del expediente sobre `GET|POST /api/casos/{id}/documentos` (CasosController).
-// El backend aún no guarda tamaño, revisión ni historial, ni entrega URL de descarga.
+// La vista previa y la descarga usan `GET /casos/{id}/documentos/{idDocumento}/url` (URL firmada).
+// La revisión de documentos todavía no tiene endpoint.
 import { api } from '@/api/cliente'
 import { ENDPOINTS } from '@/api/endpoints'
 import { aErrorApi } from '@/api/errores'
@@ -113,11 +114,22 @@ export async function revisarDocumento(expedienteId: string, documentoId: string
   noDisponible()
 }
 
-/** El backend aún no firma URLs de `documentos-abogados`. */
+interface DocumentoUrlApi {
+  url: string
+  urlDescarga: string
+  expiraEn: string
+}
+
+/** `GET /casos/{id}/documentos/{idDocumento}/url`: URL firmada de `documentos-abogados` (10 min). */
 export async function obtenerUrlDocumento(expedienteId: string, documentoId: string): Promise<UrlDocumento> {
   if (import.meta.env.DEV && USAR_MOCKS) {
     const { obtenerUrlDocumentoMock } = await import('./documentos.mock')
     return obtenerUrlDocumentoMock(expedienteId, documentoId)
   }
-  noDisponible()
+  try {
+    const { data } = await api.get<DocumentoUrlApi>(ENDPOINTS.casos.documentoUrl(expedienteId, documentoId))
+    return { url: data.url, urlDescarga: data.urlDescarga, expiraEn: data.expiraEn }
+  } catch (error: unknown) {
+    throw aErrorApi(error)
+  }
 }

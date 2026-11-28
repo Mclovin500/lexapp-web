@@ -39,7 +39,16 @@ export function rutaDeNotificacion({ tipo, destino }: Notificacion): string {
       return destino.reunionId
         ? generatePath(ROUTES.videoRoom, { reunionId: destino.reunionId })
         : ROUTES.agenda
+    case 'cita_cancelada':
+      return ROUTES.agenda
+    case 'caso_finalizado':
+    case 'resena_recibida':
+      return destino.expedienteId
+        ? generatePath(ROUTES.caseDetail, { expedienteId: destino.expedienteId })
+        : ROUTES.cases
     case 'general':
-      return ROUTES.dashboard
+      return destino.expedienteId
+        ? generatePath(ROUTES.caseDetail, { expedienteId: destino.expedienteId })
+        : ROUTES.dashboard
   }
 }

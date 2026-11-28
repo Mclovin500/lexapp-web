@@ -9,7 +9,7 @@ import type { EstadoExpediente } from '../types/expedientes.types'
 
 // ---------- Respuestas del backend (camelCase) ----------
 
-export type EstadoCasoApi = 'abierto' | 'en_progreso' | 'cerrado' | 'cancelado'
+export type EstadoCasoApi = 'abierto' | 'en_progreso' | 'en_espera' | 'cerrado' | 'cancelado'
 export type EstadoCitaApi = 'pendiente' | 'confirmada' | 'cancelada' | 'completada'
 export type EstadoFacturaApi = 'pendiente' | 'pagada' | 'vencida' | 'cancelada'
 
@@ -161,6 +161,8 @@ export interface ActualizarExpedienteApi {
   estadoCaso?: EstadoCasoApi
   progresoPorcentaje?: number
   costoTotalCentavos?: number
+  /** Motivo del cambio de estado: el backend lo guarda en el historial del caso. */
+  motivo?: string
 }
 
 // ---------- Peticiones ----------
@@ -242,7 +244,8 @@ export function folioExpediente(idCaso: number | string): string {
 }
 
 export function estadoExpediente(estado: EstadoCasoApi): EstadoExpediente {
-  return estado === 'cerrado' || estado === 'cancelado' ? 'finalizado' : 'activo'
+  if (estado === 'cerrado' || estado === 'cancelado') return 'finalizado'
+  return estado === 'en_espera' ? 'en_espera' : 'activo'
 }
 
 /** El backend aún no guarda el área jurídica del caso. */

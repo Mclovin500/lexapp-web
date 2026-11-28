@@ -32,7 +32,7 @@ async function casosPorCliente(): Promise<Map<string, CasoResumenApi[]>> {
 /** El correo y el teléfono solo vienen en el detalle del caso. */
 async function aResumen(id: string, casos: CasoResumenApi[]): Promise<ClienteResumen> {
   const detalle = await obtenerCasoApi(String(casos[0].idCaso))
-  const abiertos = casos.filter((c) => estadoExpediente(c.estadoCaso) === 'activo').length
+  const abiertos = casos.filter((c) => estadoExpediente(c.estadoCaso) !== 'finalizado').length
   return {
     id,
     nombre: detalle.nombreCliente,

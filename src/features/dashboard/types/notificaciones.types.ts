@@ -10,6 +10,9 @@ export type TipoNotificacion =
   | 'pago_realizado'
   | 'actualizacion_expediente'
   | 'proxima_videollamada'
+  | 'cita_cancelada'
+  | 'caso_finalizado'
+  | 'resena_recibida'
   /** Tipos que el backend envía y la web aún no distingue. */
   | 'general'
 

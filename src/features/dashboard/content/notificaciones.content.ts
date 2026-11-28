@@ -11,6 +11,9 @@ export const tiposNotificacion: Record<TipoNotificacion, { label: string; icon: 
   pago_realizado: { label: 'Pago realizado', icon: 'payments', accion: 'Ver pago' },
   actualizacion_expediente: { label: 'Actualización de expediente', icon: 'folder_open', accion: 'Ver expediente' },
   proxima_videollamada: { label: 'Próxima videollamada', icon: 'videocam', accion: 'Ingresar a la sala' },
+  cita_cancelada: { label: 'Cita cancelada', icon: 'event_busy', accion: 'Ver agenda' },
+  caso_finalizado: { label: 'Caso finalizado', icon: 'task_alt', accion: 'Ver expediente' },
+  resena_recibida: { label: 'Reseña recibida', icon: 'star', accion: 'Ver expediente' },
   general: { label: 'Aviso', icon: 'notifications', accion: 'Ir al panel' },
 }
 

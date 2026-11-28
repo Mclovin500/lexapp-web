@@ -45,7 +45,9 @@ function DocumentosExpediente({ expedienteId }: { expedienteId: string }) {
   const cambiar = (cambios: Partial<FiltrosDocumentos>) => setParametros(filtrosDocumentosAUrl({ ...filtros, ...cambios }))
 
   const alDescargar = (documento: DocumentoExpediente) => {
-    descargar.mutate(documento.id, { onSuccess: ({ url }) => descargarUrl(url, documento.nombre) })
+    descargar.mutate(documento.id, {
+      onSuccess: ({ url, urlDescarga }) => descargarUrl(urlDescarga ?? url, documento.nombre),
+    })
   }
 
   const errorListado = listado.error

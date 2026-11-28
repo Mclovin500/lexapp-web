@@ -1,6 +1,6 @@
 // G1/G1A: reuniones sobre las citas de cada caso (`/api/casos/{id}/citas`, CasosController).
-// El id de una reunión es "idCaso-idCita". Las citas no guardan título, notas ni historial,
-// y aún no hay proveedor de video ni endpoint de disponibilidad.
+// El id de una reunión es "idCaso-idCita". Las citas virtuales usan sala de Jitsi (enlace_reunion)
+// y la disponibilidad se guarda con `/abogado/disponibilidad`.
 import { api } from '@/api/cliente'
 import { ENDPOINTS } from '@/api/endpoints'
 import { aErrorApi, ErrorApi } from '@/api/errores'
@@ -123,7 +123,7 @@ export async function obtenerReunion(id: string): Promise<ReunionDetalle> {
 async function casoDeCliente(clienteId: string, expedienteId: string | null): Promise<string> {
   if (expedienteId) return expedienteId
   const caso = (await listarCasosApi())
-    .filter((c) => String(c.idCliente) === clienteId && estadoExpediente(c.estadoCaso) === 'activo')
+    .filter((c) => String(c.idCliente) === clienteId && estadoExpediente(c.estadoCaso) !== 'finalizado')
     .sort((a, b) => b.fechaCreacion.localeCompare(a.fechaCreacion))[0]
   if (!caso) throw new ErrorApi('datos_invalidos', undefined, 'El cliente no tiene un expediente activo para agendar la reunión.')
   return String(caso.idCaso)
@@ -199,19 +199,29 @@ export async function finalizarReunion(id: string, peticion: PeticionFinalizarRe
   await cambiarEstado(id, 'completada')
 }
 
-/** `disponibilidad_abogados` existe en la base, pero aún no tiene endpoint. */
+/** `GET /abogado/disponibilidad`: horario semanal (`disponibilidad_abogados`), duración y margen. */
 export async function obtenerDisponibilidad(): Promise<Disponibilidad> {
   if (import.meta.env.DEV && USAR_MOCKS) {
     const { obtenerDisponibilidadMock } = await import('./reuniones.mock')
     return obtenerDisponibilidadMock()
   }
-  noDisponible()
+  try {
+    const { data } = await api.get<Disponibilidad>(ENDPOINTS.abogado.disponibilidad)
+    return data
+  } catch (error: unknown) {
+    throw aErrorApi(error)
+  }
 }
 
+/** `PUT /abogado/disponibilidad`: reemplaza el horario completo. */
 export async function guardarDisponibilidad(disponibilidad: Disponibilidad): Promise<void> {
   if (import.meta.env.DEV && USAR_MOCKS) {
     const { guardarDisponibilidadMock } = await import('./reuniones.mock')
     return guardarDisponibilidadMock(disponibilidad)
   }
-  noDisponible()
+  try {
+    await api.put(ENDPOINTS.abogado.disponibilidad, disponibilidad)
+  } catch (error: unknown) {
+    throw aErrorApi(error)
+  }
 }
