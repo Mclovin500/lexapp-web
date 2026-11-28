@@ -73,6 +73,9 @@ export const ENDPOINTS = {
     mensajes: (id: string) => `/casos/${encodeURIComponent(id)}/mensajes`, // H1 (GET historial, POST enviar)
     mensajesNoLeidos: (id: string) => `/casos/${encodeURIComponent(id)}/mensajes/no-leidos`, // H1 (GET)
     marcarMensajesLeidos: (id: string) => `/casos/${encodeURIComponent(id)}/mensajes/marcar-leidos`, // H1 (PATCH)
+    adjuntoMensaje: (id: string) => `/casos/${encodeURIComponent(id)}/mensajes/adjunto`, // H1 enviar archivo (POST multipart)
+    urlAdjuntoMensaje: (id: string, mensajeId: string) =>
+      `/casos/${encodeURIComponent(id)}/mensajes/${encodeURIComponent(mensajeId)}/adjunto`, // H1 abrir adjunto (URL firmada)
     citas: (id: string) => `/casos/${encodeURIComponent(id)}/citas`, // G1 (GET, POST agendar)
     estadoCita: (id: string, citaId: string) =>
       `/casos/${encodeURIComponent(id)}/citas/${encodeURIComponent(citaId)}/estado`, // G1 cancelar / finalizar (PATCH)

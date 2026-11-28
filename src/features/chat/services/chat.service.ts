@@ -1,6 +1,7 @@
 // H1: chat sobre `/api/casos/{id}/mensajes` (CasosController). Cada caso es una conversación:
-// el id de la conversación es el id del caso. Aún no hay conversaciones sin caso ni
-// carga de adjuntos (el backend solo acepta una URL ya subida).
+// el id de la conversación es el id del caso. Los adjuntos se suben con
+// `POST /casos/{id}/mensajes/adjunto` y se abren con un enlace firmado. Aún no hay
+// conversaciones sin caso.
 import { api } from '@/api/cliente'
 import { ENDPOINTS } from '@/api/endpoints'
 import { aErrorApi, ErrorApi } from '@/api/errores'
@@ -9,7 +10,6 @@ import {
   folioExpediente,
   listarCasosApi,
   listarMensajesApi,
-  noDisponible,
   normalizarTexto,
   obtenerIdUsuarioActual,
   type CasoResumenApi,
@@ -25,13 +25,22 @@ import type {
   RespuestaMensajes,
 } from '../types/chat.types'
 
+/** Tipo MIME aproximado por la extensión (el backend solo acepta PDF, JPG y PNG). */
+function tipoDeArchivo(nombre: string | null): string {
+  const extension = nombre?.split('.').pop()?.toLowerCase() ?? ''
+  if (extension === 'pdf') return 'application/pdf'
+  if (extension === 'png') return 'image/png'
+  if (extension === 'jpg' || extension === 'jpeg') return 'image/jpeg'
+  return 'application/octet-stream'
+}
+
 function aMensaje(m: MensajeChatApi, idUsuario: number): Mensaje {
   return {
     id: String(m.idMensaje),
     autor: m.idRemitente === idUsuario ? 'abogado' : 'cliente',
     texto: m.mensajeTexto,
     fecha: m.fechaHora,
-    adjunto: m.archivoUrl ? { id: String(m.idMensaje), nombre: m.archivoNombre ?? 'Archivo', tipoArchivo: '', tamanoBytes: 0 } : null,
+    adjunto: m.archivoUrl ? { id: String(m.idMensaje), nombre: m.archivoNombre ?? 'Archivo', tipoArchivo: tipoDeArchivo(m.archivoNombre), tamanoBytes: 0 } : null,
     leido: m.leido,
   }
 }
@@ -113,31 +122,44 @@ export async function marcarConversacionLeida(id: string): Promise<void> {
   }
 }
 
-/** `POST /casos/{id}/mensajes` con `{ mensajeTexto }`. Los adjuntos aún no se pueden subir. */
+/** `POST /casos/{id}/mensajes` con `{ mensajeTexto }`; con archivo, `POST /casos/{id}/mensajes/adjunto` (multipart). */
 export async function enviarMensaje(id: string, peticion: PeticionMensaje): Promise<Mensaje> {
   if (import.meta.env.DEV && USAR_MOCKS) {
     const { enviarMensajeMock } = await import('./chat.mock')
     return enviarMensajeMock(id, peticion)
   }
 
-  if (peticion.archivo) throw new ErrorApi('no_disponible', undefined, 'Por ahora solo se pueden enviar mensajes de texto.')
-
   try {
-    const [respuesta, idUsuario] = await Promise.all([
-      api.post<MensajeChatApi>(ENDPOINTS.casos.mensajes(id), { mensajeTexto: peticion.texto, tipoMensaje: 'texto' }),
-      obtenerIdUsuarioActual(),
-    ])
+    const envio = peticion.archivo
+      ? (() => {
+          const datos = new FormData()
+          datos.append('archivo', peticion.archivo)
+          if (peticion.texto.trim()) datos.append('mensajeTexto', peticion.texto.trim())
+          return api.post<MensajeChatApi>(ENDPOINTS.casos.adjuntoMensaje(id), datos)
+        })()
+      : api.post<MensajeChatApi>(ENDPOINTS.casos.mensajes(id), { mensajeTexto: peticion.texto, tipoMensaje: 'texto' })
+    const [respuesta, idUsuario] = await Promise.all([envio, obtenerIdUsuarioActual()])
     return aMensaje(respuesta.data, idUsuario)
   } catch (error: unknown) {
     throw aErrorApi(error)
   }
 }
 
-/** El backend guarda la URL del adjunto pero no la firma. */
+/**
+ * `GET /casos/{id}/mensajes/{idMensaje}/adjunto`: enlace firmado de 10 min. Se devuelve el de
+ * descarga (Content-Disposition: attachment) para que el navegador baje el archivo sin salir del chat.
+ */
 export async function obtenerUrlAdjunto(id: string, adjuntoId: string): Promise<{ url: string; expiraEn: string }> {
   if (import.meta.env.DEV && USAR_MOCKS) {
     const { obtenerUrlAdjuntoMock } = await import('./chat.mock')
     return obtenerUrlAdjuntoMock(id, adjuntoId)
   }
-  noDisponible()
+  try {
+    const { data } = await api.get<{ url: string; urlDescarga: string; expiraEn: string }>(
+      ENDPOINTS.casos.urlAdjuntoMensaje(id, adjuntoId),
+    )
+    return { url: data.urlDescarga || data.url, expiraEn: data.expiraEn }
+  } catch (error: unknown) {
+    throw aErrorApi(error)
+  }
 }
