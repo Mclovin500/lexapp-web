@@ -1,12 +1,14 @@
 // E1/E2: expedientes sobre CasosController (`/api/casos`) y ExpedientesController (`/api/expedientes`).
-// El caso no guarda área jurídica, propuesta de origen ni actualizaciones de seguimiento. El historial
-// viene de `GET /expedientes/{id}/timeline` (mensajes, citas, documentos y facturas) más la apertura.
-// El estado se cambia con `PATCH /expedientes/{id}`; la nota del cambio todavía no se guarda.
+// El caso no guarda área jurídica ni propuesta de origen. El historial viene de
+// `GET /expedientes/{id}/timeline` (hitos, mensajes, citas, documentos y facturas).
+// Actualizaciones: las visibles son hitos de `historial_caso`; las internas, `notas_expediente`.
+// El estado se cambia con `PATCH /expedientes/{id}` y el motivo queda en el historial.
 import { ErrorApi } from '@/api/errores'
 import { USAR_MOCKS } from '@/api/mocks'
 import { aMovimiento } from '@/features/pagos/services/pagos.service'
 import { aReunion } from '@/features/agenda/services/agenda.service'
 import type {
+  ActualizacionExpediente,
   EventoExpediente,
   ExpedienteDetalle,
   ExpedienteResumen,
@@ -20,17 +22,19 @@ import type {
 import {
   actualizarExpedienteApi,
   AREA_SIN_ESPECIFICAR,
+  crearNotaApi,
   estadoExpediente,
   folioExpediente,
   listarCasosApi,
   listarCitasApi,
   listarDocumentosApi,
   listarFacturasApi,
-  noDisponible,
+  listarNotasApi,
   normalizarTexto,
   obtenerCasoApi,
   obtenerDashboardExpedientesApi,
   obtenerLineaTiempoApi,
+  registrarActualizacionApi,
   type CasoResumenApi,
   type EstadoCasoApi,
   type EventoExpedienteApi,
@@ -122,7 +126,44 @@ function aEvento(e: EventoExpedienteApi, autorPorDefecto: string): EventoExpedie
     tipo: TIPOS_EVENTO[e.tipoEvento] ?? 'estado',
     descripcion: e.descripcion,
     fecha: e.fechaHora,
-    autor: typeof remitente === 'string' ? remitente : autorPorDefecto,
+    autor:
+      typeof remitente === 'string'
+        ? remitente
+        : e.tipoEvento === 'historial' && HITOS_AUTOMATICOS.has(textoMetadata(e, 'titulo'))
+          ? 'Sistema'
+          : autorPorDefecto,
+  }
+}
+
+/** Hitos que el backend escribe solo (no son actualizaciones del abogado). */
+const HITOS_AUTOMATICOS = new Set([
+  'Caso abierto',
+  'Cambio de estado',
+  'Cita agendada',
+  'Cita cancelada',
+  'Cita realizada',
+  'Documento recibido del cliente',
+  'Documento revisado',
+  'Documento requiere corrección',
+  'Reseña recibida',
+  'Caso finalizado por el cliente',
+])
+
+function textoMetadata(e: EventoExpedienteApi, campo: string): string {
+  const valor = e.metadata?.[campo]
+  return typeof valor === 'string' ? valor : ''
+}
+
+/** La nota interna se guarda como "título", una línea en blanco y la descripción. */
+function aActualizacionInterna(n: { idNota: number; nota: string; fechaCreacion: string; nombreAbogado: string }): ActualizacionExpediente {
+  const [titulo, ...resto] = n.nota.split('\n')
+  return {
+    id: `nota-${n.idNota}`,
+    titulo: titulo.trim(),
+    descripcion: resto.join('\n').trim(),
+    fecha: n.fechaCreacion,
+    autor: n.nombreAbogado,
+    visibleCliente: false,
   }
 }
 
@@ -133,12 +174,14 @@ export async function obtenerExpediente(id: string): Promise<ExpedienteDetalle> 
     return obtenerExpedienteMock(id)
   }
 
-  const [caso, documentosApi, facturas, citas, lineaTiempo] = await Promise.all([
+  const [caso, documentosApi, facturas, citas, lineaTiempo, notas] = await Promise.all([
     obtenerCasoApi(id),
     listarDocumentosApi(id),
     listarFacturasApi(id),
     listarCitasApi(id),
     obtenerLineaTiempoApi(id),
+    // Las notas son un extra: si fallan, el expediente se muestra igual.
+    listarNotasApi(id).catch(() => []),
   ])
 
   const documentos = documentosApi.map((d) => aDocumentoExpediente(d, caso.nombreAbogado, caso.nombreCliente)).sort((a, b) => b.fechaCarga.localeCompare(a.fechaCarga))
@@ -148,10 +191,28 @@ export async function obtenerExpediente(id: string): Promise<ExpedienteDetalle> 
     .filter((r) => r.estado === 'programada' || r.estado === 'en_curso')
     .sort((a, b) => a.inicio.localeCompare(b.inicio))
 
+  // "Caso abierto" llega del historial en los casos nuevos; en los anteriores se arma con la fecha de creación.
+  const tieneApertura = lineaTiempo.eventos.some((e) => e.tipoEvento === 'historial' && textoMetadata(e, 'titulo') === 'Caso abierto')
   const historial: EventoExpediente[] = [
-    { id: `apertura-${caso.idCaso}`, tipo: 'apertura' as const, descripcion: 'Expediente abierto al aceptar la propuesta.', fecha: caso.fechaCreacion, autor: 'Sistema' },
+    ...(tieneApertura
+      ? []
+      : [{ id: `apertura-${caso.idCaso}`, tipo: 'apertura' as const, descripcion: 'Expediente abierto al aceptar la propuesta.', fecha: caso.fechaCreacion, autor: 'Sistema' }]),
     ...lineaTiempo.eventos.map((e) => aEvento(e, caso.nombreAbogado)),
-].sort((a, b) => b.fecha.localeCompare(a.fecha))
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha))
+
+  const actualizaciones: ActualizacionExpediente[] = [
+    ...lineaTiempo.eventos
+      .filter((e) => e.tipoEvento === 'historial' && !HITOS_AUTOMATICOS.has(textoMetadata(e, 'titulo')))
+      .map((e) => ({
+        id: `historial-${e.idEvento}`,
+        titulo: textoMetadata(e, 'titulo'),
+        descripcion: textoMetadata(e, 'descripcion'),
+        fecha: e.fechaHora,
+        autor: caso.nombreAbogado,
+        visibleCliente: true,
+      })),
+    ...notas.map(aActualizacionInterna),
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha))
 
   return {
     ...aExpedienteResumen(caso),
@@ -166,7 +227,7 @@ export async function obtenerExpediente(id: string): Promise<ExpedienteDetalle> 
     descripcion: caso.descripcion ?? '',
     propuesta: null,
     historial,
-    actualizaciones: [],
+    actualizaciones,
     documentos: {
       total: documentos.length,
       pendientesRevision: documentos.filter((d) => d.estado === 'pendiente_revision').length,
@@ -184,13 +245,24 @@ export async function obtenerExpediente(id: string): Promise<ExpedienteDetalle> 
   }
 }
 
-/** Aún no hay endpoint para actualizaciones de seguimiento. */
+/**
+ * Visible para el cliente: `POST /expedientes/{id}/actualizaciones` (historial del caso + aviso al cliente).
+ * Interna: `POST /expedientes/{id}/notas` (solo la ve el abogado).
+ */
 export async function registrarActualizacion(id: string, peticion: PeticionActualizacion): Promise<{ id: string }> {
   if (import.meta.env.DEV && USAR_MOCKS) {
     const { registrarActualizacionMock } = await import('./expedientes.mock')
     return registrarActualizacionMock(id, peticion)
   }
-  noDisponible()
+
+  const titulo = peticion.titulo.trim()
+  const descripcion = peticion.descripcion.trim()
+  if (peticion.visibleCliente) {
+    const evento = await registrarActualizacionApi(id, { titulo, descripcion: descripcion || undefined, notificarCliente: true })
+    return { id: `historial-${evento.idEvento}` }
+  }
+  const nota = await crearNotaApi(id, descripcion ? `${titulo}\n\n${descripcion}` : titulo)
+  return { id: `nota-${nota.idNota}` }
 }
 
 /** Estado del backend para cada estado de la web ("en espera" existe desde la migración 002). */
@@ -208,7 +280,7 @@ export async function cambiarEstadoExpediente(id: string, peticion: PeticionCamb
   }
 
   const estadoCaso = ESTADO_API[peticion.estado]
-  if (!estadoCaso) throw new ErrorApi('no_disponible', undefined, 'El estado "En espera" aún no está disponible.')
+  if (!estadoCaso) throw new ErrorApi('no_disponible', undefined, 'Ese estado no se puede asignar desde aquí.')
   // El motivo queda en el historial del caso y en el aviso al cliente.
   await actualizarExpedienteApi(id, { estadoCaso, motivo: peticion.nota.trim() || undefined })
 }

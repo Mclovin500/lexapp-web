@@ -134,7 +134,7 @@ export interface DashboardExpedientesApi {
 }
 
 export interface EventoExpedienteApi {
-  /** "mensaje" | "cita" | "documento" | "factura" */
+  /** "historial" | "mensaje" | "cita" | "documento" | "factura" */
   tipoEvento: string
   idEvento: number
   fechaHora: string
@@ -223,6 +223,41 @@ export async function actualizarExpedienteApi(idCaso: string, cambios: Actualiza
     throw aErrorApi(error)
   }
 }
+
+export interface ActualizacionExpedienteApi {
+  idEvento: number
+  idCaso: number
+  titulo: string
+  descripcion: string | null
+  fechaEvento: string
+}
+
+export interface NotaExpedienteApi {
+  idNota: number
+  idCaso: number
+  nombreAbogado: string
+  nota: string
+  fechaCreacion: string
+  fechaActualizacion: string
+}
+
+export const listarNotasApi = (idCaso: string) => obtener<NotaExpedienteApi[]>(ENDPOINTS.expedientes.notas(idCaso))
+
+async function publicar<T>(url: string, cuerpo: unknown): Promise<T> {
+  try {
+    const respuesta = await api.post<T>(url, cuerpo)
+    return respuesta.data
+  } catch (error: unknown) {
+    throw aErrorApi(error)
+  }
+}
+
+/** Queda en `historial_caso`: el cliente la ve en el seguimiento de su app y recibe un aviso. */
+export const registrarActualizacionApi = (idCaso: string, cuerpo: { titulo: string; descripcion?: string; notificarCliente: boolean }) =>
+  publicar<ActualizacionExpedienteApi>(ENDPOINTS.expedientes.actualizaciones(idCaso), cuerpo)
+
+/** Nota interna (`notas_expediente`): solo la ve el abogado. */
+export const crearNotaApi = (idCaso: string, nota: string) => publicar<NotaExpedienteApi>(ENDPOINTS.expedientes.notas(idCaso), { nota })
 
 /** Ejecuta `consulta` en cada caso y junta los resultados (citas y facturas no tienen listado global). */
 export async function enCadaCaso<T>(consulta: (idCaso: string) => Promise<T[]>, lista?: CasoResumenApi[]) {

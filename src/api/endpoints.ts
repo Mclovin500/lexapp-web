@@ -1,7 +1,7 @@
 // Todas son relativas a VITE_API_URL. Cambiar aquí actualiza todos los servicios.
 // Rutas reales del backend (Back_Lexapp/controllers): auth, registro, verificación,
 // recuperación, abogado.validacion, notificaciones, solicitudes, propuestas, perfilCambios, casos
-// y expedientes. Las notas de expediente no se usan: la tabla `notas_expediente` aún no existe.
+// y expedientes. Las notas internas del expediente viven en `notas_expediente` (migración 002).
 // El resto siguen siendo PROPUESTA (ver docs/contrato-api-*.md).
 export const ENDPOINTS = {
   auth: {
@@ -90,5 +90,7 @@ export const ENDPOINTS = {
     actualizar: (id: string) => `/expedientes/${encodeURIComponent(id)}`, // E2 cambiar estado (PATCH, abogado)
     timeline: (id: string) => `/expedientes/${encodeURIComponent(id)}/timeline`, // E2 historial
     finanzas: (id: string) => `/expedientes/${encodeURIComponent(id)}/finanzas`, // E2 resumen de cobros
+    actualizaciones: (id: string) => `/expedientes/${encodeURIComponent(id)}/actualizaciones`, // E2 actualización visible para el cliente (POST)
+    notas: (id: string) => `/expedientes/${encodeURIComponent(id)}/notas`, // E2 notas internas del abogado (GET, POST)
   },
 } as const

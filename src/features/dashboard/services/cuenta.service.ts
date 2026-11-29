@@ -1,7 +1,8 @@
-// Header y Sidebar: el backend no tiene `GET /abogado/cuenta`. Se arma con:
-// `GET /auth/sesion` (correo y validación), `GET /abogado/validacion` (nombre),
-// la bandeja de solicitudes, el dashboard de expedientes (mensajes sin leer) y `GET /notificaciones/conteo`.
-// Los contadores que fallen quedan en 0; la foto aún no existe en el backend.
+// Header y Sidebar: `GET /abogado/cuenta` trae en una sola llamada nombre, foto, validación y
+// contadores. Si el backend todavía no lo tiene (404), se arma como antes con
+// `GET /auth/sesion`, `GET /abogado/validacion`, la bandeja de solicitudes, el dashboard de
+// expedientes y `GET /notificaciones/conteo` (sin foto).
+import { isAxiosError } from 'axios'
 import { api } from '@/api/cliente'
 import { ENDPOINTS } from '@/api/endpoints'
 import { aErrorApi } from '@/api/errores'
@@ -22,6 +23,12 @@ export async function obtenerCuenta(): Promise<CuentaAbogado> {
   if (import.meta.env.DEV && USAR_MOCKS) {
     const { obtenerCuentaMock } = await import('./cuenta.mock')
     return obtenerCuentaMock()
+  }
+
+  try {
+    return (await api.get<CuentaAbogado>(ENDPOINTS.abogado.cuenta)).data
+  } catch (error: unknown) {
+    if (!isAxiosError(error) || error.response?.status !== 404) throw aErrorApi(error)
   }
 
   let sesion: RespuestaSesion
