@@ -27,6 +27,7 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_PROXY_API || 'https://localhost:7276',
           changeOrigin: true,
           secure: false, // certificado de desarrollo de ASP.NET
+          ws: true, // WebSockets de SignalR (/api/hubs/lexapp)
         },
       },
     },

@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { MENSAJES_ERROR_API } from '@/api/errores'
+import { enviarEscribiendo } from '@/api/tiempoReal'
 import { Icon } from '@/components/ui/Icon'
 import { MensajeCampo } from '@/features/auth/components/CampoTexto'
 import { REGLAS_ARCHIVO } from '@/features/expedientes/content/documentos.content'
@@ -21,6 +22,14 @@ export function CampoMensaje({ conversacionId }: { conversacionId: string }) {
   const { composer } = chatContent
   const enviar = useEnviarMensaje(conversacionId)
   const [texto, setTexto] = useState('')
+  // "Escribiendo…" en tiempo real: como máximo un aviso cada 2.5 s.
+  const ultimoAvisoEscribiendo = useRef(0)
+  const avisarEscribiendo = () => {
+    const ahora = Date.now()
+    if (ahora - ultimoAvisoEscribiendo.current < 2500) return
+    ultimoAvisoEscribiendo.current = ahora
+    enviarEscribiendo(conversacionId)
+  }
   const [archivo, setArchivo] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
   const entrada = useRef<HTMLInputElement>(null)
@@ -110,6 +119,7 @@ export function CampoMensaje({ conversacionId }: { conversacionId: string }) {
           maxLength={MAXIMO_CARACTERES}
           onChange={(evento) => {
             setTexto(evento.target.value)
+            if (evento.target.value.trim()) avisarEscribiendo()
             setError(null)
           }}
           onKeyDown={alTeclear}

@@ -3,6 +3,7 @@ import { api } from '@/api/cliente'
 import { ENDPOINTS } from '@/api/endpoints'
 import { aErrorApi } from '@/api/errores'
 import { USAR_MOCKS } from '@/api/mocks'
+import { detenerTiempoReal } from '@/api/tiempoReal'
 import { borrarToken } from '@/api/token'
 import type {
   CuentaDeposito,
@@ -205,6 +206,7 @@ export async function cerrarSesion(): Promise<void> {
   } catch {
     // Sin conexión o token ya inválido: no impide salir.
   } finally {
+    await detenerTiempoReal()
     borrarToken()
   }
 }

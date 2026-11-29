@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ErrorApi } from '@/api/errores'
+import { estadoTiempoReal } from '@/api/tiempoReal'
 import { CLAVE_CUENTA } from '@/features/dashboard/hooks/useCuentaAbogado'
 import {
   abrirConversacion,
@@ -19,15 +20,18 @@ import type {
 } from '../types/chat.types'
 
 const CLAVE_CHAT = ['conversaciones'] as const
-/** TODO: reemplazar la consulta periódica por WebSocket cuando exista en el backend. */
-const INTERVALO_ACTUALIZACION_MS = 5000
+/**
+ * Los mensajes llegan en tiempo real (SignalR, ver hooks/useTiempoReal.ts). La consulta
+ * periódica queda de respaldo: cada 60 s con conexión y cada 5 s si se cayó.
+ */
+const intervaloActualizacion = () => (estadoTiempoReal() === 'conectado' ? 60_000 : 5000)
 
 export function useConversaciones(filtro: FiltroConversaciones, busqueda: string) {
   return useQuery<RespuestaConversaciones, ErrorApi>({
     queryKey: [...CLAVE_CHAT, 'listado', filtro, busqueda],
     queryFn: () => listarConversaciones(filtro, busqueda),
     placeholderData: keepPreviousData,
-    refetchInterval: INTERVALO_ACTUALIZACION_MS,
+    refetchInterval: intervaloActualizacion,
     staleTime: 0,
     retry: false,
   })
@@ -39,7 +43,7 @@ export function useMensajes(id: string) {
     queryKey: [...CLAVE_CHAT, 'mensajes', id],
     queryFn: () => obtenerMensajes(id),
     enabled: id !== '',
-    refetchInterval: INTERVALO_ACTUALIZACION_MS,
+    refetchInterval: intervaloActualizacion,
     staleTime: 0,
     retry: false,
   })

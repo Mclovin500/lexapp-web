@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import { Asistente } from '@/features/asistente/Asistente'
 import { useCuentaAbogado } from '@/features/dashboard/hooks/useCuentaAbogado'
+import { useTiempoReal } from '@/hooks/useTiempoReal'
 import { EncabezadoApp } from './app/EncabezadoApp'
 import { etiquetasShell } from './app/navegacion'
 import { Sidebar } from './app/Sidebar'
@@ -13,6 +14,8 @@ import { Sidebar } from './app/Sidebar'
 export function AppLayout() {
   const [menuAbierto, setMenuAbierto] = useState(false)
   const { data: cuenta } = useCuentaAbogado()
+  // Chat, "escribiendo…", leídos y notificaciones en tiempo real (SignalR).
+  useTiempoReal()
 
   return (
     <div className="min-h-screen bg-surface font-sans text-on-surface antialiased selection:bg-primary-container selection:text-on-primary-container">

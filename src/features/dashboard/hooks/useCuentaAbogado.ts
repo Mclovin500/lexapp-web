@@ -14,7 +14,7 @@ const INTERVALO_AVISOS_MS = 30_000
  * propuestas, enviar solicitudes, pagar, agendar, escribir). Se vuelven a consultar
  * cuando llega un aviso nuevo, sin esperar los 5 minutos de caché.
  */
-const CLAVES_AFECTADAS_POR_AVISOS = [
+export const CLAVES_AFECTADAS_POR_AVISOS = [
   ['propuestas'],
   ['solicitudes'],
   ['expedientes'], // incluye documentos del expediente

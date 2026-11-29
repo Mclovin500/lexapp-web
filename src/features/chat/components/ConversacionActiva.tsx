@@ -13,6 +13,7 @@ import { chatContent } from '../content/chat.content'
 import { useDescargarAdjunto, useMarcarLeida, useMensajes } from '../hooks/useChat'
 import type { Mensaje } from '../types/chat.types'
 import { BurbujaMensaje } from './BurbujaMensaje'
+import { useEscribiendo } from '@/hooks/useTiempoReal'
 import { CampoMensaje } from './CampoMensaje'
 
 interface ConversacionActivaProps {
@@ -36,6 +37,7 @@ function agruparPorDia(mensajes: Mensaje[]): { dia: string; mensajes: Mensaje[] 
 
 /** Historial de mensajes, cliente (→ F2), expediente (→ E2) y videollamada (→ G1A). */
 export function ConversacionActiva({ conversacionId, onVolver }: ConversacionActivaProps) {
+  const escribiendo = useEscribiendo(conversacionId)
   const { thread, errors } = chatContent
   const navigate = useNavigate()
   const mensajes = useMensajes(conversacionId)
@@ -158,6 +160,11 @@ export function ConversacionActiva({ conversacionId, onVolver }: ConversacionAct
         <div className="px-4 pb-2">
           <EstadoError mensaje={MENSAJES_ERROR_API[descargar.error.tipo]} />
         </div>
+      )}
+      {escribiendo && (
+        <p role="status" className="px-4 py-1 text-label-sm text-primary bg-surface-container-lowest animate-pulse">
+          {escribiendo} está escribiendo…
+        </p>
       )}
       <p className="flex items-center gap-1.5 px-4 py-1.5 text-[11px] text-secondary bg-surface-container-lowest">
         <Icon name="lock" size={14} />

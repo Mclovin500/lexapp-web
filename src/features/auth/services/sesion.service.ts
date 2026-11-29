@@ -3,6 +3,7 @@ import { isAxiosError } from 'axios'
 import { api } from '@/api/cliente'
 import { ENDPOINTS } from '@/api/endpoints'
 import { USAR_MOCKS } from '@/api/mocks'
+import { detenerTiempoReal } from '@/api/tiempoReal'
 import { borrarToken, leerToken } from '@/api/token'
 import { aEstadoValidacion } from '../lib/estado-validacion'
 import type { EstadoSesion, RespuestaSesion } from '../types/sesion.types'
@@ -24,6 +25,7 @@ export async function obtenerSesion(): Promise<EstadoSesion> {
     const respuesta = await api.get<RespuestaSesion>(ENDPOINTS.auth.sesion)
     if (respuesta.data.tipoUsuario !== 'abogado') {
       borrarToken()
+      void detenerTiempoReal()
       return { activa: false }
     }
     return { activa: true, estadoValidacion: aEstadoValidacion(respuesta.data.estadoVerificacion) }
@@ -31,6 +33,7 @@ export async function obtenerSesion(): Promise<EstadoSesion> {
     const status = isAxiosError(error) ? error.response?.status : undefined
     if (status === 401 || status === 404) {
       borrarToken()
+      void detenerTiempoReal()
       return { activa: false }
     }
     throw error
