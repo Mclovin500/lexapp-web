@@ -130,8 +130,8 @@ export function MaquetaTelefono() {
                     <span>{lawyer.messageAction}</span>
                   </div>
                   <div className="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-surface-container text-on-surface text-[11px] font-semibold">
-                    <Icon name="call" size={12} />
-                    <span>{lawyer.callAction}</span>
+                    <Icon name="event" size={12} />
+                    <span>{lawyer.appointmentAction}</span>
                   </div>
                 </div>
               </div>

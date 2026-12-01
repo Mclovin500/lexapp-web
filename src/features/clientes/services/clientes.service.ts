@@ -10,12 +10,11 @@ import {
   folioExpediente,
   listarCasosApi,
   listarDocumentosApi,
-  listarFacturasApi,
   normalizarTexto,
   obtenerCasoApi,
   type CasoResumenApi,
 } from '@/features/expedientes/services/casos.api'
-import { aMovimiento } from '@/features/pagos/services/pagos.service'
+import { listarMovimientosDeCaso } from '@/features/pagos/services/pagos.service'
 import type { ClienteDetalle, ClienteResumen, FiltroClientes, FiltrosClientes, OpcionCliente, RespuestaClientes } from '../types/clientes.types'
 
 /** Casos agrupados por cliente, del más reciente al más antiguo. */
@@ -99,8 +98,8 @@ export async function obtenerCliente(id: string): Promise<ClienteDetalle> {
     aResumen(id, casos),
     Promise.all(
       casos.map(async (caso) => {
-        const [documentos, facturas] = await Promise.all([listarDocumentosApi(String(caso.idCaso)), listarFacturasApi(String(caso.idCaso))])
-        return { caso, documentos, facturas }
+        const [documentos, movimientos] = await Promise.all([listarDocumentosApi(String(caso.idCaso)), listarMovimientosDeCaso(caso)])
+        return { caso, documentos, movimientos }
       }),
     ),
   ])
@@ -113,7 +112,7 @@ export async function obtenerCliente(id: string): Promise<ClienteDetalle> {
       }),
     )
     .sort((a, b) => b.fechaCarga.localeCompare(a.fechaCarga))
-  const pagos = porCaso.flatMap(({ caso, facturas }) => facturas.map((f) => aMovimiento(f, caso))).sort((a, b) => b.fecha.localeCompare(a.fecha))
+  const pagos = porCaso.flatMap(({ movimientos }) => movimientos).sort((a, b) => b.fecha.localeCompare(a.fecha))
 
   return {
     ...resumen,

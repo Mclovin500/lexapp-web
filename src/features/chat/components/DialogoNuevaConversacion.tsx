@@ -32,6 +32,7 @@ function Formulario({ onCerrar, onAbierta }: Omit<DialogoNuevaConversacionProps,
   const [clienteId, setClienteId] = useState('')
   const [expedienteId, setExpedienteId] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [errorExpediente, setErrorExpediente] = useState<string | null>(null)
   const expedientes = useOpcionesExpedientes(clienteId)
 
   if (clientes.isPending) return <EstadoCarga texto={textos.loading} />
@@ -42,7 +43,12 @@ function Formulario({ onCerrar, onAbierta }: Omit<DialogoNuevaConversacionProps,
       setError(textos.clientPlaceholder)
       return
     }
-    abrir.mutate({ clienteId, expedienteId: expedienteId || null }, { onSuccess: ({ id }) => onAbierta(id) })
+    // El chat solo existe dentro de un expediente.
+    if (!expedienteId) {
+      setErrorExpediente(textos.casePlaceholder)
+      return
+    }
+    abrir.mutate({ clienteId, expedienteId }, { onSuccess: ({ id }) => onAbierta(id) })
   }
 
   return (
@@ -59,6 +65,7 @@ function Formulario({ onCerrar, onAbierta }: Omit<DialogoNuevaConversacionProps,
           setClienteId(evento.target.value)
           setExpedienteId('')
           setError(null)
+          setErrorExpediente(null)
         }}
       />
       <CampoSelect
@@ -66,11 +73,14 @@ function Formulario({ onCerrar, onAbierta }: Omit<DialogoNuevaConversacionProps,
         label={textos.case}
         icon="folder_managed"
         opciones={(expedientes.data ?? []).map((e) => ({ valor: e.id, etiqueta: `${e.folio} · ${e.asunto}` }))}
-        placeholder={textos.caseNone}
-        placeholderSeleccionable
+        placeholder={expedientes.data?.length === 0 ? textos.caseEmpty : textos.casePlaceholder}
+        error={errorExpediente ?? undefined}
         disabled={!clienteId || expedientes.isPending}
         value={expedienteId}
-        onChange={(evento) => setExpedienteId(evento.target.value)}
+        onChange={(evento) => {
+          setExpedienteId(evento.target.value)
+          setErrorExpediente(null)
+        }}
       />
       {abrir.isError && <MensajeCampo id="conversacion-error" mensaje={MENSAJES_ERROR_API[abrir.error.tipo]} />}
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">

@@ -159,6 +159,8 @@ export interface ResumenFinancieroApi {
   facturasPagadas: number
   facturasPendientes: number
   facturasVencidas: number
+  /** Honorarios pactados que faltan por cobrar; `null` = el caso no tiene costo pactado. */
+  saldoHonorariosCentavos?: number | null
 }
 
 /** `PATCH /expedientes/{id}`: solo se aplican los campos presentes. */

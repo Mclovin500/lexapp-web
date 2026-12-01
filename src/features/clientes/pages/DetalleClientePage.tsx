@@ -103,9 +103,7 @@ export function DetalleClientePage() {
                   </Dato>
                   <Dato etiqueta={contenido.contact.phone}>
                     {c.telefono ? (
-                      <a href={`tel:${c.telefono.replace(/\s/g, '')}`} className="hover:underline tabular-nums">
-                        {c.telefono}
-                      </a>
+                      <span className="tabular-nums">{c.telefono}</span>
                     ) : (
                       <span className="text-outline">{contenido.contact.noPhone}</span>
                     )}

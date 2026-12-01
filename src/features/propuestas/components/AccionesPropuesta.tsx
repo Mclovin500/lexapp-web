@@ -13,7 +13,7 @@ const boton =
   'inline-flex h-8 px-2.5 items-center gap-1 rounded-lg text-label-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 
 /**
- * Acciones de D2: ver siempre, conversación con el cliente y ver expediente cuando exista.
+ * Acciones de D2: ver siempre; conversación solo si el cliente aceptó (ya hay expediente).
  * El backend crea el caso al aceptar el cliente y no permite editar ni cancelar propuestas.
  */
 export function AccionesPropuesta({ propuesta, onVer }: AccionesPropuestaProps) {
@@ -34,15 +34,17 @@ export function AccionesPropuesta({ propuesta, onVer }: AccionesPropuestaProps) 
         <Icon name="visibility" size={16} />
         {actions.view}
       </button>
-      <Link
-        to={ROUTES.chat}
-        state={{ clienteId: propuesta.cliente.id }}
-        aria-label={`${actions.conversation} con ${propuesta.cliente.nombre}`}
-        className={`${boton} text-secondary hover:bg-surface-container`}
-      >
-        <Icon name="forum" size={16} />
-        <span className="sr-only xl:not-sr-only">{actions.conversation}</span>
-      </Link>
+      {propuesta.estado === 'aceptada' && (
+        <Link
+          to={ROUTES.chat}
+          state={{ clienteId: propuesta.cliente.id }}
+          aria-label={`${actions.conversation} con ${propuesta.cliente.nombre}`}
+          className={`${boton} text-secondary hover:bg-surface-container`}
+        >
+          <Icon name="forum" size={16} />
+          <span className="sr-only xl:not-sr-only">{actions.conversation}</span>
+        </Link>
+      )}
     </div>
   )
 }

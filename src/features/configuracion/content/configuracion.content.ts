@@ -121,7 +121,7 @@ export const configuracionContent = {
     title: 'Privacidad',
     description: 'Controla qué información ven tus clientes.',
     options: {
-      mostrarTelefonoAClientes: { label: 'Mostrar mi teléfono a mis clientes', detail: 'Si está apagado, solo pueden contactarte por el chat.' },
+      mostrarTelefonoAClientes: { label: 'Mostrar mi teléfono a mis clientes', detail: 'Solo lo ven dentro del chat, cuando ya tienen un expediente contigo.' },
       mostrarFotoEnPerfil: { label: 'Mostrar mi fotografía en el perfil profesional', detail: 'Se muestra en la app de tus clientes.' },
       recibirComunicacionesLexApp: { label: 'Recibir novedades de LexApp por correo', detail: 'Nuevas funciones y avisos del servicio.' },
     } satisfies Record<keyof PreferenciasPrivacidad, { label: string; detail: string }>,

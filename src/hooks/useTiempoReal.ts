@@ -85,9 +85,22 @@ export function useTiempoReal(): void {
     conexion.on('MensajesLeidos', alMensajesLeidos)
     conexion.on('Escribiendo', alEscribiendo)
     conexion.on('NotificacionNueva', alNotificacion)
+
+    // Los avisos que llegaron sin conexión se pierden: al reconectar se vuelve a consultar.
+    let seHabiaConectado = estadoTiempoReal() === 'conectado'
+    let anterior = estadoTiempoReal()
+    const dejarDeEscuchar = suscribirEstadoTiempoReal(() => {
+      const actual = estadoTiempoReal()
+      if (actual === 'conectado' && anterior !== 'conectado') {
+        if (seHabiaConectado) alNotificacion()
+        seHabiaConectado = true
+      }
+      anterior = actual
+    })
     void iniciarTiempoReal()
 
     return () => {
+      dejarDeEscuchar()
       conexion.off('MensajeNuevo', alMensajeNuevo)
       conexion.off('MensajesLeidos', alMensajesLeidos)
       conexion.off('Escribiendo', alEscribiendo)

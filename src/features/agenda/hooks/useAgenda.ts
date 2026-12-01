@@ -3,7 +3,6 @@ import type { ErrorApi } from '@/api/errores'
 import { CLAVE_RESUMEN_DASHBOARD } from '@/features/dashboard/hooks/useResumenDashboard'
 import {
   cancelarReunion,
-  crearReunionInmediata,
   entrarSala,
   finalizarReunion,
   guardarDisponibilidad,
@@ -18,7 +17,6 @@ import type {
   FiltrosReuniones,
   PeticionFinalizarReunion,
   PeticionReunion,
-  PeticionReunionInmediata,
   ReunionDetalle,
   ReunionResumen,
 } from '../types/agenda.types'
@@ -69,11 +67,6 @@ function useInvalidarReuniones() {
 export function useProgramarReunion() {
   const invalidar = useInvalidarReuniones()
   return useMutation<{ id: string }, ErrorApi, PeticionReunion>({ mutationFn: programarReunion, onSuccess: invalidar })
-}
-
-export function useReunionInmediata() {
-  const invalidar = useInvalidarReuniones()
-  return useMutation<{ id: string }, ErrorApi, PeticionReunionInmediata>({ mutationFn: crearReunionInmediata, onSuccess: invalidar })
 }
 
 export function useCancelarReunion() {

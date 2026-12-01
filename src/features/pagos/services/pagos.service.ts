@@ -1,18 +1,22 @@
 // D3–D5: honorarios sobre las facturas de cada caso (`/api/casos/{id}/facturas`, CasosController).
 // No hay listado global de facturas: se consultan las de cada caso del abogado.
-// El id de un movimiento es "idCaso-idFactura".
+// El id de un movimiento es "idCaso-idFactura". Los honorarios que el cliente aún no paga no tienen
+// factura (se crea al pagar): se muestran como un movimiento pendiente calculado, "idCaso-0".
 import { api } from '@/api/cliente'
 import { ENDPOINTS } from '@/api/endpoints'
-import { aErrorApi } from '@/api/errores'
+import { aErrorApi, ErrorApi } from '@/api/errores'
 import { USAR_MOCKS } from '@/api/mocks'
+import { formatearMonto } from '@/lib/moneda'
 import {
-  enCadaCaso,
+  estadoExpediente,
   folioExpediente,
   idCompuesto,
+  listarCasosApi,
   listarFacturasApi,
   normalizarTexto,
   obtenerCasoApi,
   obtenerFacturaApi,
+  obtenerFinanzasApi,
   separarId,
   type CasoResumenApi,
   type EstadoFacturaApi,
@@ -55,9 +59,42 @@ export function aMovimiento(f: FacturaCasoApi, caso: Pick<CasoResumenApi, 'idCas
   }
 }
 
+/** Las facturas empiezan en 1: el 0 identifica los honorarios pendientes del caso. */
+const ID_HONORARIOS_PENDIENTES = '0'
+
+/**
+ * Honorarios pactados que el cliente aún no paga. Baja con cada pago parcial y desaparece al
+ * liquidarse. Un expediente finalizado ya no admite pagos, así que no tiene pendientes.
+ */
+async function honorariosPendientes(caso: CasoResumenApi): Promise<MovimientoResumen | null> {
+  if (estadoExpediente(caso.estadoCaso) === 'finalizado') return null
+  const { saldoHonorariosCentavos: saldo } = await obtenerFinanzasApi(String(caso.idCaso))
+  if (!saldo) return null
+  return {
+    id: idCompuesto(caso.idCaso, ID_HONORARIOS_PENDIENTES),
+    folio: `HON-${caso.idCaso}`,
+    cliente: { id: String(caso.idCliente), nombre: caso.nombreCliente },
+    expediente: { id: String(caso.idCaso), folio: folioExpediente(caso.idCaso) },
+    concepto: CONCEPTO_PREDETERMINADO,
+    importe: saldo / 100,
+    fecha: caso.fechaCreacion,
+    estado: 'pendiente',
+    origen: 'propuesta',
+    propuestaId: null,
+  }
+}
+
+/** Cobros de un caso, incluidos sus honorarios pendientes, del más reciente al más antiguo. */
+export async function listarMovimientosDeCaso(caso: CasoResumenApi): Promise<MovimientoResumen[]> {
+  const [facturas, pendiente] = await Promise.all([listarFacturasApi(String(caso.idCaso)), honorariosPendientes(caso)])
+  return [...(pendiente ? [pendiente] : []), ...facturas.map((f) => aMovimiento(f, caso))].sort((a, b) =>
+    b.fecha.localeCompare(a.fecha),
+  )
+}
+
 async function todosLosMovimientos(): Promise<MovimientoResumen[]> {
-  const facturas = await enCadaCaso(listarFacturasApi)
-  return facturas.map(({ caso, item }) => aMovimiento(item, caso)).sort((a, b) => b.fecha.localeCompare(a.fecha))
+  const porCaso = await Promise.all((await listarCasosApi()).map(listarMovimientosDeCaso))
+  return porCaso.flat().sort((a, b) => b.fecha.localeCompare(a.fecha))
 }
 
 /** D3: resumen de ingresos. La pasarela no retiene fondos todavía (`null`). */
@@ -116,6 +153,23 @@ export async function obtenerMovimiento(id: string): Promise<MovimientoDetalle> 
   }
 
   const { idCaso, idItem } = separarId(id)
+  if (idItem === ID_HONORARIOS_PENDIENTES) {
+    const caso = await obtenerCasoApi(idCaso)
+    const pendiente = await honorariosPendientes(caso)
+    if (!pendiente) throw new ErrorApi('no_encontrado')
+    return {
+      ...pendiente,
+      descripcion:
+        `Honorarios acordados: ${formatearMonto((caso.costoTotalCentavos ?? 0) / 100)}. ` +
+        `Falta por pagar: ${formatearMonto(pendiente.importe)}. El cliente los paga desde su aplicación.`,
+      fechaLimite: null,
+      fechaPago: null,
+      metodoPago: null,
+      referenciaTransaccion: null,
+      historial: [{ estado: 'pendiente', fecha: pendiente.fecha, nota: null }],
+    }
+  }
+
   const [caso, factura] = await Promise.all([obtenerCasoApi(idCaso), obtenerFacturaApi(idCaso, idItem)])
   const resumen = aMovimiento(factura, caso)
   return {

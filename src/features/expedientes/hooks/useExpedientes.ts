@@ -42,6 +42,8 @@ export function useInvalidarExpedientes() {
   return () => {
     void queryClient.invalidateQueries({ queryKey: CLAVE_EXPEDIENTES })
     void queryClient.invalidateQueries({ queryKey: ['clientes'] })
+    // Un expediente finalizado ya no tiene honorarios pendientes.
+    void queryClient.invalidateQueries({ queryKey: ['honorarios'] })
     void queryClient.invalidateQueries({ queryKey: CLAVE_RESUMEN_DASHBOARD })
   }
 }

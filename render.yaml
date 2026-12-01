@@ -1,0 +1,19 @@
+# Render: New > Blueprint > este repositorio.
+services:
+  - type: web
+    name: lexapp-web
+    runtime: static
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      # Dirección del backend terminada en /api. Ej.: https://lexapp-backend.onrender.com/api
+      # Se guarda al compilar: si cambia, hay que volver a publicar la web.
+      - key: VITE_API_URL
+        sync: false
+      - key: NODE_VERSION
+        value: "24"
+    routes:
+      # Las rutas de React (/expedientes, /chat…) también funcionan al recargar la página.
+      - type: rewrite
+        source: /*
+        destination: /index.html

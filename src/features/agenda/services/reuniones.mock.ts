@@ -17,7 +17,6 @@ import type {
   OrigenReunion,
   PeticionFinalizarReunion,
   PeticionReunion,
-  PeticionReunionInmediata,
   ReunionDetalle,
   ReunionResumen,
 } from '../types/agenda.types'
@@ -218,29 +217,6 @@ export async function programarReunionMock(peticion: PeticionReunion): Promise<{
     fin: new Date(fin).toISOString(),
     notas: peticion.notas || null,
     origen: 'agenda',
-  })
-  return { id: nueva.id }
-}
-
-/** H1 "Videollamada": usa la reunión del cliente con la sala abierta o crea una inmediata de 45 min. */
-export async function crearReunionInmediataMock(peticion: PeticionReunionInmediata): Promise<{ id: string }> {
-  await simularRed(500)
-  const contacto = buscarContactoMock(peticion.clienteId)
-  validarExpediente(peticion.clienteId, peticion.expedienteId)
-  const ahora = Date.now()
-  const abierta = reunionesMock.find((r) => {
-    const { abre, cierra } = ventana(r)
-    return r.clienteId === contacto.id && r.expedienteId === peticion.expedienteId && ABIERTAS.includes(estadoActual(r)) && abre <= ahora && ahora <= cierra
-  })
-  if (abierta) return { id: abierta.id }
-  const nueva = registrar({
-    titulo: `Videollamada con ${contacto.nombre}`,
-    clienteId: contacto.id,
-    expedienteId: peticion.expedienteId,
-    inicio: new Date(ahora).toISOString(),
-    fin: new Date(ahora + 45 * 60_000).toISOString(),
-    notas: null,
-    origen: 'chat',
   })
   return { id: nueva.id }
 }

@@ -1,14 +1,15 @@
 import { useEffect, useRef } from 'react'
-import { generatePath, Link, useNavigate } from 'react-router-dom'
+import { generatePath, Link } from 'react-router-dom'
 import { ROUTES } from '@/app/routes'
 import { MENSAJES_ERROR_API } from '@/api/errores'
 import { Avatar } from '@/components/ui/Avatar'
 import { EstadoCarga } from '@/components/ui/EstadoCarga'
 import { EstadoError } from '@/components/ui/EstadoError'
 import { Icon } from '@/components/ui/Icon'
-import { useReunionInmediata } from '@/features/agenda/hooks/useAgenda'
+import { useReuniones } from '@/features/agenda/hooks/useAgenda'
+import { aFechaLocal } from '@/features/agenda/lib/calendario'
 import { descargarUrl } from '@/lib/archivos'
-import { formatearFechaLarga } from '@/lib/fechas'
+import { formatearFechaHora, formatearFechaLarga } from '@/lib/fechas'
 import { chatContent } from '../content/chat.content'
 import { useDescargarAdjunto, useMarcarLeida, useMensajes } from '../hooks/useChat'
 import type { Mensaje } from '../types/chat.types'
@@ -35,15 +36,59 @@ function agruparPorDia(mensajes: Mensaje[]): { dia: string; mensajes: Mensaje[] 
   return grupos
 }
 
-/** Historial de mensajes, cliente (→ F2), expediente (→ E2) y videollamada (→ G1A). */
+/**
+ * Videollamada del expediente: solo con cita (no hay llamadas ni reuniones al momento).
+ * En horario entra a la sala (→ G1A); si no, muestra la próxima cita o lleva a agendarla (→ G1).
+ */
+function AccionVideollamada({ conversacionId, clienteId, expedienteId }: { conversacionId: string; clienteId: string; expedienteId: string }) {
+  const { thread } = chatContent
+  const reuniones = useReuniones({ alcance: 'proximas' })
+  const clases = `${accion} bg-primary-container/10 text-primary hover:bg-primary-container/20`
+
+  if (reuniones.isPending) return null
+  if (reuniones.isError) {
+    return (
+      <Link to={ROUTES.agenda} className={clases}>
+        <Icon name="event" size={18} />
+        {thread.viewAgenda}
+      </Link>
+    )
+  }
+
+  // Vienen ordenadas por fecha: la primera es la que está en curso o la más próxima.
+  const cita = reuniones.data.find((r) => r.expediente?.id === expedienteId)
+  if (!cita) {
+    return (
+      <Link to={ROUTES.agenda} state={{ clienteId, expedienteId }} className={clases}>
+        <Icon name="event" size={18} />
+        {thread.scheduleCall}
+      </Link>
+    )
+  }
+  if (cita.estado === 'en_curso') {
+    const regreso = new URLSearchParams({ origen: 'chat', conversacion: conversacionId }).toString()
+    return (
+      <Link to={`${generatePath(ROUTES.videoRoom, { reunionId: cita.id })}?${regreso}`} className={clases}>
+        <Icon name="videocam" size={18} />
+        {thread.joinCall}
+      </Link>
+    )
+  }
+  return (
+    <Link to={`${ROUTES.agenda}?${new URLSearchParams({ fecha: aFechaLocal(new Date(cita.inicio)) }).toString()}`} className={clases}>
+      <Icon name="event" size={18} />
+      {thread.nextCall(formatearFechaHora(cita.inicio))}
+    </Link>
+  )
+}
+
+/** Historial de mensajes, cliente (→ F2), expediente (→ E2) y videollamada agendada (→ G1A o G1). */
 export function ConversacionActiva({ conversacionId, onVolver }: ConversacionActivaProps) {
   const escribiendo = useEscribiendo(conversacionId)
   const { thread, errors } = chatContent
-  const navigate = useNavigate()
   const mensajes = useMensajes(conversacionId)
   const marcarLeida = useMarcarLeida()
   const descargar = useDescargarAdjunto(conversacionId)
-  const videollamada = useReunionInmediata()
   const final = useRef<HTMLDivElement>(null)
   const datos = mensajes.data
   const totalMensajes = datos?.mensajes.length ?? 0
@@ -75,16 +120,6 @@ export function ConversacionActiva({ conversacionId, onVolver }: ConversacionAct
   }
 
   const { conversacion } = mensajes.data
-  const iniciarVideollamada = () => {
-    videollamada.mutate(
-      { clienteId: conversacion.cliente.id, expedienteId: conversacion.expediente?.id ?? null },
-      {
-        onSuccess: ({ id }) =>
-          navigate(`${generatePath(ROUTES.videoRoom, { reunionId: id })}?${new URLSearchParams({ origen: 'chat', conversacion: conversacionId }).toString()}`),
-      },
-    )
-  }
-
   return (
     <div className="flex flex-col h-full min-h-0">
       <header className="flex flex-wrap items-center gap-3 p-4 border-b border-surface-container">
@@ -116,23 +151,11 @@ export function ConversacionActiva({ conversacionId, onVolver }: ConversacionAct
               <span className="hidden xl:inline">{thread.viewCase}</span>
             </Link>
           )}
-          <button
-            type="button"
-            onClick={iniciarVideollamada}
-            disabled={videollamada.isPending}
-            className={`${accion} bg-primary-container/10 text-primary hover:bg-primary-container/20 disabled:opacity-60 cursor-pointer`}
-          >
-            <Icon name="videocam" size={18} />
-            {videollamada.isPending ? thread.starting : thread.videoCall}
-          </button>
+          {conversacion.expediente && (
+            <AccionVideollamada conversacionId={conversacionId} clienteId={conversacion.cliente.id} expedienteId={conversacion.expediente.id} />
+          )}
         </div>
       </header>
-      {videollamada.isError && (
-        <div className="px-4 pt-3">
-          <EstadoError mensaje={videollamada.error.tipo === 'conflicto' ? errors.conflicto : MENSAJES_ERROR_API[videollamada.error.tipo]} />
-        </div>
-      )}
-
       <div className="flex-1 min-h-0 overflow-y-auto p-4 bg-surface-container-low/50" aria-live="polite" aria-relevant="additions">
         {totalMensajes === 0 ? (
           <p className="py-10 text-center text-body-md text-secondary">{thread.empty}</p>

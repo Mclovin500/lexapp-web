@@ -5,7 +5,7 @@
 // El estado se cambia con `PATCH /expedientes/{id}` y el motivo queda en el historial.
 import { ErrorApi } from '@/api/errores'
 import { USAR_MOCKS } from '@/api/mocks'
-import { aMovimiento } from '@/features/pagos/services/pagos.service'
+import { listarMovimientosDeCaso } from '@/features/pagos/services/pagos.service'
 import { aReunion } from '@/features/agenda/services/agenda.service'
 import type {
   ActualizacionExpediente,
@@ -28,7 +28,6 @@ import {
   listarCasosApi,
   listarCitasApi,
   listarDocumentosApi,
-  listarFacturasApi,
   listarNotasApi,
   normalizarTexto,
   obtenerCasoApi,
@@ -174,10 +173,10 @@ export async function obtenerExpediente(id: string): Promise<ExpedienteDetalle> 
     return obtenerExpedienteMock(id)
   }
 
-  const [caso, documentosApi, facturas, citas, lineaTiempo, notas] = await Promise.all([
-    obtenerCasoApi(id),
+  const [{ caso, pagos }, documentosApi, citas, lineaTiempo, notas] = await Promise.all([
+    // Los cobros necesitan los datos del caso (cliente, estado y fecha).
+    obtenerCasoApi(id).then(async (caso) => ({ caso, pagos: await listarMovimientosDeCaso(caso) })),
     listarDocumentosApi(id),
-    listarFacturasApi(id),
     listarCitasApi(id),
     obtenerLineaTiempoApi(id),
     // Las notas son un extra: si fallan, el expediente se muestra igual.
@@ -185,7 +184,6 @@ export async function obtenerExpediente(id: string): Promise<ExpedienteDetalle> 
   ])
 
   const documentos = documentosApi.map((d) => aDocumentoExpediente(d, caso.nombreAbogado, caso.nombreCliente)).sort((a, b) => b.fechaCarga.localeCompare(a.fechaCarga))
-  const pagos = facturas.map((f) => aMovimiento(f, caso)).sort((a, b) => b.fecha.localeCompare(a.fecha))
   const reuniones = citas.map((c) => aReunion(c, caso))
   const proximas = reuniones
     .filter((r) => r.estado === 'programada' || r.estado === 'en_curso')

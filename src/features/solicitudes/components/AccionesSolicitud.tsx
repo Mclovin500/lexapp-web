@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { ROUTES } from '@/app/routes'
 import { MENSAJES_ERROR_API } from '@/api/errores'
 import { EstadoError } from '@/components/ui/EstadoError'
@@ -19,7 +19,7 @@ const base =
 
 /**
  * Acciones de C2 (especificación): Crear propuesta (→ D1), Revisar información y
- * Rechazar solicitud "cuando corresponda". "Abrir conversación" (→ H1) viene del prompt de Stitch.
+ * Rechazar solicitud "cuando corresponda". Aquí no hay chat: se habilita al crearse el expediente.
  */
 export function AccionesSolicitud({ solicitud, onRechazar, onIrAInformacion }: AccionesSolicitudProps) {
   const navigate = useNavigate()
@@ -62,11 +62,6 @@ export function AccionesSolicitud({ solicitud, onRechazar, onIrAInformacion }: A
         <Icon name="fact_check" size={20} />
         {revisar.isPending ? actions.reviewing : actions.review}
       </button>
-
-      <Link to={ROUTES.chat} state={{ clienteId: solicitud.cliente.id }} className={`${base} bg-surface-container text-on-surface hover:bg-surface-container-high`}>
-        <Icon name="forum" size={20} />
-        {actions.conversation}
-      </Link>
 
       {abierta && (
         <button

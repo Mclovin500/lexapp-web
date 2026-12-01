@@ -25,7 +25,6 @@ import type {
   FiltrosReuniones,
   PeticionFinalizarReunion,
   PeticionReunion,
-  PeticionReunionInmediata,
   ReunionDetalle,
   ReunionResumen,
 } from '../types/agenda.types'
@@ -166,16 +165,6 @@ export async function programarReunion(peticion: PeticionReunion): Promise<{ id:
 
   const idCaso = await casoDeCliente(peticion.clienteId, peticion.expedienteId)
   return agendar(idCaso, new Date(peticion.inicio), peticion.duracionMinutos)
-}
-
-export async function crearReunionInmediata(peticion: PeticionReunionInmediata): Promise<{ id: string }> {
-  if (import.meta.env.DEV && USAR_MOCKS) {
-    const { crearReunionInmediataMock } = await import('./reuniones.mock')
-    return crearReunionInmediataMock(peticion)
-  }
-
-  const idCaso = await casoDeCliente(peticion.clienteId, peticion.expedienteId)
-  return agendar(idCaso, new Date(), 60)
 }
 
 /** El motivo se guarda en `citas.motivo_cancelacion` y va en el aviso al cliente. */

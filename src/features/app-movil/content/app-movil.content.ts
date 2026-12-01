@@ -100,7 +100,7 @@ export const appMovilContent = {
       initials: 'AM',
       role: 'Socio Litigante Senior',
       messageAction: 'Mensaje',
-      callAction: 'Llamada',
+      appointmentAction: 'Agendar cita',
     },
     nextEvent: {
       title: 'Audiencia Preliminar',

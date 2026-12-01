@@ -40,11 +40,7 @@ export function TarjetaClienteExpediente({ expediente }: { expediente: Expedient
           <div className="flex items-center gap-2">
             <dt className="sr-only">{client.phone}</dt>
             <Icon name="call" size={18} className="text-secondary shrink-0" />
-            <dd>
-              <a href={`tel:${cliente.telefono.replace(/\s/g, '')}`} className="text-on-surface hover:underline tabular-nums">
-                {cliente.telefono}
-              </a>
-            </dd>
+            <dd className="text-on-surface tabular-nums">{cliente.telefono}</dd>
           </div>
         )}
       </dl>

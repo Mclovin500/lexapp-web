@@ -56,12 +56,6 @@ export interface PeticionReunion {
   notas: string
 }
 
-/** `POST /reuniones/inmediata` (H1 → "Videollamada"). Reutiliza una reunión con la sala abierta si existe. */
-export interface PeticionReunionInmediata {
-  clienteId: string
-  expedienteId: string | null
-}
-
 /** `POST /reuniones/{id}/sala`: credencial temporal del proveedor de video. */
 export interface AccesoSala {
   proveedor: string
